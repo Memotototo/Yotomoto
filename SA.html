@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Thi SA</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 40px; background: #f5f5f5; }
+    h1 { margin-bottom: 20px; }
+    #card { border: 2px solid #444; border-radius: 12px; padding: 25px; width: 60%; margin: 20px auto; background: white; box-shadow: 2px 2px 10px rgba(0,0,0,0.2); }
+    #question { font-size: 1.5em; margin-bottom: 20px; min-height: 60px; }
+    #answer { font-size: 1.2em; margin-top: 20px; display: none; color: darkblue; min-height: 50px; }
+    #counter { margin-top: 15px; font-size: 1em; color: #444; }
+    button { padding: 10px 20px; margin: 10px; font-size: 1em; border-radius: 8px; cursor: pointer; border: none; }
+    #newQ { background: #4CAF50; color: white; }
+    #showA { background: #2196F3; color: white; }
+    #speakQ { background: #FF9800; color: white; }
+    #speakA { background: #9C27B0; color: white; }
+    #resetBtn { background: #f44336; color: white; }
+    #fileInput { margin: 20px 0; }
+  </style>
+</head>
+<body>
+
+  <h1>Thi SA</h1>
+
+  <input type="file" id="fileInput" accept=".csv">
+  <p><i>Chọn file CSV chứa câu hỏi Unit thi SA</i></p>
+
+  <div id="card">
+    <div id="question">Nơi hiển thị câu hỏi, có thể nhấn nghe, sử dụng bàn phím.</div>
+    <div id="answer"></div>
+    <div id="counter"></div>
+  </div>
+
+  <div>
+    <button id="newQ" onclick="newQuestion()" disabled>Câu hỏi mới (N)</button>
+    <button id="showA" onclick="showAnswer()" disabled>Hiện đáp án (B)</button>
+    <button id="speakQ" onclick="speakQuestion()" disabled>🔊 Đọc câu hỏi (H)</button>
+    <button id="speakA" onclick="speakAnswer()" disabled>🔊 Đọc đáp án (G)</button>
+    <button id="resetBtn" onclick="resetAll()" disabled>Reset</button>
+  </div>
+
+  <script>
+    let allData = [];
+    let pool = [];
+    let current = null;
+    let fileName = "";
+
+    document.getElementById("fileInput").addEventListener("change", function(e) {
+      let file = e.target.files[0];
+      if (!file) return;
+      fileName = file.name;
+
+      Papa.parse(file, {
+        header: false,
+        complete: function(results) {
+          allData = results.data.filter(row => row[1] && row[2]);
+          if (allData.length > 0) {
+            // kiểm tra localStorage
+            let saved = localStorage.getItem("quiz_" + fileName);
+            pool = saved ? JSON.parse(saved) : [...allData];
+
+            document.getElementById("question").textContent = "Đã tải " + allData.length + " câu hỏi. Bấm 'Câu hỏi mới' để bắt đầu!";
+            document.getElementById("answer").style.display = "none";
+            updateCounter();
+            enableButtons();
+          } else {
+            document.getElementById("question").textContent = "File CSV không hợp lệ!";
+          }
+        }
+      });
+    });
+
+    function enableButtons() {
+      ["newQ","showA","speakQ","speakA","resetBtn"].forEach(id=>{
+        document.getElementById(id).disabled = false;
+      });
+    }
+
+    function updateCounter() {
+      document.getElementById("counter").textContent =
+        "Còn " + pool.length + " / " + allData.length + " câu";
+    }
+
+    function newQuestion() {
+      if (pool.length === 0) {
+        document.getElementById("question").textContent = "Gặp Udo được rồi :)";
+        document.getElementById("answer").style.display = "none";
+        updateCounter();
+        return;
+      }
+      let idx = Math.floor(Math.random() * pool.length);
+      current = pool.splice(idx, 1)[0];
+      document.getElementById("question").textContent = current[1];
+      document.getElementById("answer").style.display = "none";
+      document.getElementById("answer").textContent = current[2];
+      updateCounter();
+      saveProgress();
+    }
+
+    function showAnswer() {
+      if (current) {
+        document.getElementById("answer").style.display = "block";
+      }
+    }
+
+    function speak(text) {
+      if (!text) return;
+      let utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-US"; // đổi sang "vi-VN" nếu câu hỏi tiếng Việt
+      speechSynthesis.speak(utterance);
+    }
+
+    function speakQuestion() { if (current) speak(current[1]); }
+    function speakAnswer() { if (current) speak(current[2]); }
+
+    function resetAll() {
+      pool = [...allData];
+      saveProgress();
+      document.getElementById("question").textContent = "Đã reset! Bấm 'Câu hỏi mới' để bắt đầu lại.";
+      document.getElementById("answer").style.display = "none";
+      updateCounter();
+    }
+
+    function saveProgress() {
+      if (fileName) {
+        localStorage.setItem("quiz_" + fileName, JSON.stringify(pool));
+      }
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "n") { newQuestion(); }
+      if (e.key === "b") { e.preventDefault(); showAnswer(); }
+      if (e.key.toLowerCase() === "h") { speakQuestion(); }
+      if (e.key.toLowerCase() === "g") { speakAnswer(); }
+    });
+  </script>
+
+</body>
+</html>
